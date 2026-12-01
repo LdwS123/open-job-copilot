@@ -8,12 +8,17 @@ Set them up from Claude Code with  /campaign  (it interviews you and writes the 
     python3 -I campaign.py launch <name>            # build + start one Claude-in-Chrome agent in the background
     python3 -I campaign.py status [TAG]             # honest counts from live.log (confirmed, sent, blocked, skipped)
     python3 -I campaign.py claim <TAG> <company>    # used BY the agents: one company, one agent, across parallel runs
+    python3 -I campaign.py notify <TAG> <company> <need> <url>   # used BY the agents in hand-off mode: pings you
 
 A campaign is a small JSON file in campaigns/<name>.json (git-ignored, it is yours). Copy one from campaigns/examples/.
 Three channels:
   forms              apply on the company's own ATS form (Ashby, Greenhouse, Lever, Workable, Recruitee, Teamtailor...)
   founder_email      email the founder / hiring lead with a tailored CV (needs "user_authorized_outreach": true)
   linkedin_founders  message founders who are ALREADY 1st-degree connections (needs "user_authorized_outreach": true)
+
+Hand-off mode ("handoff": true, for sites with captchas or logins: banks, big corporates on Workday, Taleo...): the agent
+fills everything, then pings you and leaves the tab open. YOU solve the captcha / sign in / create the account yourself;
+the agent never does, never types a password, and picks the form back up once your part is done.
 """
 import argparse, json, os, re, shutil, subprocess, sys, time
 try:
@@ -54,7 +59,7 @@ SOURCES = {
 DEFAULTS = {'goal': '', 'avoid': ['senior', 'staff', 'principal', 'head of', 'director', 'vp'], 'max_age_days': 2,
             'remote_max_age_days': 30, 'sources': ['boards_json', 'company_careers'], 'companies': [], 'skip_companies': [],
             'extra_rules': [], 'target_count': 15, 'budget_tool_calls': 400, 'max_per_company': 20, 'salary_answer': '',
-            'user_authorized_outreach': False, 'report_language': ''}
+            'user_authorized_outreach': False, 'report_language': '', 'handoff': False, 'handoff_wait_min': 15}
 
 
 # ---------------------------------------------------------------- files
@@ -107,7 +112,9 @@ def validate(c):
         bad.append(f'channel {c.get("channel")} sends messages in your name: set "user_authorized_outreach": true only if YOU decided it')
     if c.get('channel') == 'linkedin_founders' and 'linkedin_connections' not in c.get('sources', []):
         bad.append('channel linkedin_founders needs "linkedin_connections" in sources')
-    for k in ('max_age_days', 'remote_max_age_days', 'target_count', 'budget_tool_calls', 'max_per_company'):
+    if not isinstance(c.get('handoff'), bool):
+        bad.append('handoff: true or false')
+    for k in ('max_age_days', 'remote_max_age_days', 'target_count', 'budget_tool_calls', 'max_per_company', 'handoff_wait_min'):
         if not isinstance(c.get(k), int) or c[k] < 1:
             bad.append(f'{k}: a positive whole number')
     return bad
@@ -196,6 +203,32 @@ def scope_block(c, prof):
     return '\n'.join(lines)
 
 
+def handoff_block(c):
+    """Hand-off mode: the human does the parts a bot must not (captcha, login, account, codes); the agent does the rest."""
+    if not c['handoff']:
+        return ''
+    t, w = c['tag'], c['handoff_wait_min']
+    return f'''
+
+=== HAND-OFF MODE (the user chose it: they are at the computer and will do the human-only steps). It replaces the
+"captcha / login / account = BLOCKED" rule for this campaign, and ONLY in the way described here. ===
+You still NEVER solve or bypass a captcha, NEVER type a password or a verification code, NEVER create an account, NEVER
+click "sign in with Google/LinkedIn". The user does those steps in the tab; you do everything else.
+A. Login, account creation, email/SMS code BEFORE the form: open the apply page, then hand off (step C) with need
+   "sign in or create your account". When the tab shows the user is signed in, fill the form as usual.
+B. Captcha ON the form (usually next to Submit): fill every field, upload the tailored CV, run the quality gate and print
+   GATE OK as usual, then hand off with need "solve the captcha, then click Submit yourself" (captcha answers expire in
+   about 2 minutes, so the person who solves it submits). Do NOT click Submit on that form yourself.
+C. Hand off = run  python3 -I campaign.py notify {t} "<Company>" "<need>" "<page URL>"  then print one line:
+   HANDOFF <Company> | <need> | <page URL>
+   Leave that tab open and untouched. Do not sit idle: go on with the next company in a NEW tab.
+D. Between companies, look at each waiting tab (read only, no clicks). Signed in -> continue (A). Success / thank-you
+   page after the user's Submit -> CONFIRMED <Company> | <role> | posted=<date or unknown> | <URL> (only with that page in
+   front of you). Still waiting after {w} minutes -> BLOCKED <Company> | hand-off not done | <URL> and keep the tab open.
+E. Before the final report, look at every waiting tab one last time. List the ones still waiting under HANDOFF PENDING.
+'''
+
+
 def build(c, out_dir=None, prof=None):
     prof = prof if prof is not None else profile()
     bad = validate(c)
@@ -207,7 +240,7 @@ def build(c, out_dir=None, prof=None):
     dnc = do_not_contact()
     lang = c['report_language'] or prof.get('report_language', 'English')
     tmpl = '\n'.join(l for l in tmpl.splitlines() if 'placeholders from `profile.json`' not in l)
-    prompt = (fill(tmpl, prof) + '\n\n' + rules + '\n' + scope_block(c, prof)
+    prompt = (fill(tmpl, prof) + '\n\n' + rules + '\n' + scope_block(c, prof) + handoff_block(c)
               + f'\n\nONE COMPANY, ONE AGENT: before working on a company run  python3 -I campaign.py claim {c["tag"]} "<Company>"  in the runner folder. '
                 'Continue ONLY if it prints OK. If it prints TAKEN, skip the company at once (another agent or an earlier run has it).'
               + '\n\nNEVER CONTACT (no form, no email, no message, nothing): ' + (', '.join(clean(x, 60) for x in dnc) or 'none')
@@ -222,6 +255,8 @@ def build(c, out_dir=None, prof=None):
     print(f'  tag {c["tag"]} | channel {c["channel"]} | roles {", ".join(c["roles"])} | places {", ".join(c["locations"])}')
     print(f'  freshness {c["max_age_days"]} d (remote {c["remote_max_age_days"]} d) | sources {", ".join(c["sources"])} | target {c["target_count"]}')
     print(f'  ledger: {len(done)} companies already handled, {len(dnc)} on do_not_contact.txt')
+    if c['handoff']:
+        print(f'  hand-off mode ON: stay near the computer; captchas / logins come to you (waits {c["handoff_wait_min"]} min each)')
     if left:
         print('  WARNING profile.json is missing: ' + ', '.join(left))
     return out
@@ -244,17 +279,17 @@ def launch(c):
         print(f'note: {n} agents already running; each one draws on the same plan limit, so results will not scale linearly')
     subprocess.Popen(['./launch.sh', c['name'], c['tag']], cwd=B, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    print(f'launched [{c["tag"]}]. Watch:  tail -f runner/live.log | grep -E "CONFIRMED|SENT|BLOCKED|limit"')
+    print(f'launched [{c["tag"]}]. Watch:  tail -f runner/live.log | grep -E "CONFIRMED|SENT|BLOCKED|HANDOFF|limit"')
     print(f'         counts: python3 -I runner/campaign.py status {c["tag"]}')
 
 
 # ---------------------------------------------------------------- status
-KINDS = ('CONFIRMED', 'EMAIL SENT', 'LINKEDIN MSG SENT', 'GATE OK', 'BLOCKED', 'SKIPPED', 'NOEMAIL')
+KINDS = ('CONFIRMED', 'EMAIL SENT', 'LINKEDIN MSG SENT', 'GATE OK', 'HANDOFF', 'BLOCKED', 'SKIPPED', 'NOEMAIL')
 LINE_RX = re.compile(r'^\d\d:\d\d:\d\d \[(\w+)\] ?(.*)$')
 
 
 def status(tag=None):
-    counts, done, alerts, cur, finished = {k: 0 for k in KINDS}, [], [], None, False
+    counts, done, alerts, cur, finished, waiting = {k: 0 for k in KINDS}, [], [], None, False, {}
     for ln in _read(LOG).splitlines():
         m = LINE_RX.match(ln)
         if m:
@@ -271,6 +306,11 @@ def status(tag=None):
                 counts[k] += 1
                 if k in ('CONFIRMED', 'EMAIL SENT', 'LINKEDIN MSG SENT'):
                     done.append(t[:160])
+                co = key(t[len(k):].split('|')[0])
+                if k == 'HANDOFF':
+                    waiting[co] = t[:200]
+                elif k in ('CONFIRMED', 'BLOCKED', 'SKIPPED'):
+                    waiting.pop(co, None)
                 break
         if re.search(r"hit your .*limit|usage limit|captcha|unusual activity|security check", t, re.I):
             alerts.append(t[:160])
@@ -281,10 +321,38 @@ def status(tag=None):
         print(f'  check: {sent} done lines but only {counts["GATE OK"]} GATE OK lines; verify the extra ones in your inbox before counting them')
     for d in done:
         print('  ' + d)
+    for w in waiting.values():
+        print('  WAITING FOR YOU ' + w)
     for a in alerts[-5:]:
         print('  ALERT ' + a)
     if tag:
         print('  run finished' if finished else '  still running (or never started: check runner/apply_*_final.out)')
+    return 0
+
+
+# ---------------------------------------------------------------- hand-off ping
+def notify(tag, company, need, url, platform=None):
+    """Desktop notification for the human part of a hand-off. Values come from web pages, so they are only ever passed
+    as separate argv items (never pasted into a script). Always returns 0: the HANDOFF log line is the record."""
+    if not re.fullmatch(r'[A-Z][A-Z0-9]{0,7}', tag):
+        print('BAD TAG'); return 2
+    title = f'Job copilot [{tag}]: your turn'
+    msg = f'{clean(company, 60)}: {clean(need, 80)}. The Chrome tab is open: do that step, the agent finishes the rest.'
+    platform = platform or sys.platform
+    cmd = None
+    if platform == 'darwin' and shutil.which('osascript'):
+        cmd = ['osascript', '-e', 'on run argv', '-e',
+               'display notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"', '-e', 'end run', title, msg]
+    elif platform.startswith('linux') and shutil.which('notify-send'):
+        cmd = ['notify-send', '--', title, msg]
+    ok = False
+    if cmd:
+        try:
+            ok = subprocess.run(cmd, capture_output=True, timeout=10).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            ok = False
+    print(('NOTIFIED ' if ok else 'NOT NOTIFIED (no desktop notifications here; the HANDOFF line in live.log is enough) ')
+          + f'{clean(company, 60)} | {clean(need, 80)} | {clean(url, 300)}')
     return 0
 
 
@@ -302,6 +370,9 @@ def main(argv=None):
         sub.add_parser(c).add_argument('name')
     s = sub.add_parser('status'); s.add_argument('tag', nargs='?')
     k = sub.add_parser('claim'); k.add_argument('tag'); k.add_argument('company')
+    n = sub.add_parser('notify')
+    for x in ('tag', 'company', 'need', 'url'):
+        n.add_argument(x)
     a = ap.parse_args(argv)
     if a.cmd == 'list':
         return list_campaigns()
@@ -311,6 +382,8 @@ def main(argv=None):
         launch(load(a.name)); return 0
     if a.cmd == 'status':
         return status(a.tag)
+    if a.cmd == 'notify':
+        return notify(a.tag, a.company, a.need, a.url)
     return claim(a.tag, a.company)
 
 

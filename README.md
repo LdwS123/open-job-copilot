@@ -87,7 +87,7 @@ on your yes. Run as many campaigns as you like side by side: "SDR at fintechs in
 "founders of YC startups hiring growth people".
 
 ```bash
-python3 -I runner/campaign.py list                 # your campaigns + 5 ready-made examples
+python3 -I runner/campaign.py list                 # your campaigns + 6 ready-made examples
 python3 -I runner/campaign.py build fintech-dublin # check it, write the prompt, print a summary
 python3 -I runner/campaign.py launch fintech-dublin
 python3 -I runner/campaign.py status FINDUB        # honest counts: confirmed, sent, blocked, skipped, alerts
@@ -98,6 +98,13 @@ python3 -I runner/campaign.py status FINDUB        # honest counts: confirmed, s
 | `forms` | applies on the company's own form (Ashby, Greenhouse, Lever, Workable, Recruitee, Teamtailor, SmartRecruiters, careers pages) with a CV tailored to that posting | nothing more |
 | `founder_email` | finds the founder's address with a free finder, keeps it only if it is verified on the company domain, and sends a short product-first email with the tailored CV from your signed-in webmail | `"user_authorized_outreach": true` set by you |
 | `linkedin_founders` | messages founders who are **already** your 1st-degree connections and are hiring now; never Connect, Follow or InMail; stops on any warning | `"user_authorized_outreach": true` set by you |
+
+**Hand-off mode for sites with captchas or logins** (banks, insurers, big corporates on Workday, Taleo, Oracle,
+SuccessFactors): add `"handoff": true` to a `forms` campaign and stay near the computer. The agent fills the whole form
+with the tailored CV, then sends you a desktop notification and leaves the Chrome tab open. **You** solve the captcha and
+click Submit, or sign in / create your account; the agent never does those steps and never types a password. It works
+on other companies meanwhile, comes back to finish forms once you are signed in, and logs `CONFIRMED` only from the
+success page. Waiting tabs show up in `campaign.py status` as `WAITING FOR YOU`. Example: `finance-handoff`.
 
 Every campaign shares one ledger: `campaign.py claim` makes sure **one company is handled by one agent**, across parallel
 runs and restarts, and `runner/do_not_contact.txt` (one company per line) is never contacted by anyone. Examples to copy:

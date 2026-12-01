@@ -9,5 +9,5 @@ CHANNEL: FORMS (apply on the company's own application form)
 4. Submit. Only when the page shows a confirmation (thank-you page, "application received", or a confirmation email visible in the page) write:
    CONFIRMED <company> | <role> | posted=<ISO date or unknown> | <posting URL>
    No confirmation visible = not confirmed. Write BLOCKED <company> | <reason> | <url> instead.
-5. BLOCKED, never work around: account creation or login, captcha, a legal waiver or assessment you would sign, a required field you cannot answer truthfully (postal address, ID number, references you do not have), file types you cannot produce.
+5. BLOCKED, never work around: account creation or login, captcha, a legal waiver or assessment you would sign, a required field you cannot answer truthfully (postal address, ID number, references you do not have), file types you cannot produce. (If a HAND-OFF MODE block appears below, captchas and logins follow it instead: the user does those steps.)
 6. SKIPPED <company> | <reason>: too old, wrong role, seniority, location, already handled, work authorization door closed.

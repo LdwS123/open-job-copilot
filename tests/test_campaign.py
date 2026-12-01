@@ -91,6 +91,57 @@ class CampaignTest(unittest.TestCase):
         self.assertIn('BLOCKED 1', o)
         self.assertIn('ALERT', o)  # the captcha line is surfaced
 
+    def test_handoff_block_only_when_chosen(self):
+        c = self.example('eu-small-ats')
+        out, _ = self.quiet(campaign.build, c, out_dir=self.tmp, prof=PROFILE)
+        self.assertNotIn('=== HAND-OFF MODE', open(out, encoding='utf-8').read())
+        c = self.example('finance-handoff')
+        out, summary = self.quiet(campaign.build, c, out_dir=self.tmp, prof=PROFILE)
+        p = open(out, encoding='utf-8').read()
+        self.assertIn('=== HAND-OFF MODE', p)
+        self.assertIn('campaign.py notify FINHO', p)
+        self.assertIn('NEVER solve or bypass a captcha', p)
+        self.assertIn('Do NOT click Submit on that form yourself', p)
+        self.assertIn('after 15 minutes', p)
+        self.assertIn('hand-off mode ON', summary)
+
+    def test_handoff_fields_are_checked(self):
+        c = self.example('finance-handoff')
+        c.update(handoff='yes', handoff_wait_min=0)
+        bad = ' '.join(campaign.validate(c))
+        self.assertIn('handoff: true or false', bad)
+        self.assertIn('handoff_wait_min', bad)
+
+    def test_status_lists_handoffs_still_waiting(self):
+        open(campaign.LOG, 'w').write(
+            '10:00:00 [FINHO] HANDOFF Big Bank | solve the captcha, then click Submit yourself | https://x.wd3.myworkdayjobs.com/a\n'
+            '10:01:00 [FINHO] HANDOFF Other Bank | sign in or create your account | https://other/b\n'
+            '10:09:00 [FINHO] CONFIRMED Big Bank | Analyst | posted=unknown | https://x.wd3.myworkdayjobs.com/a\n')
+        _, o = self.quiet(campaign.status, 'FINHO')
+        self.assertIn('HANDOFF 2', o)
+        self.assertIn('WAITING FOR YOU HANDOFF Other Bank', o)
+        self.assertNotIn('WAITING FOR YOU HANDOFF Big Bank', o)
+
+    def test_notify_passes_page_text_only_as_argv(self):
+        calls = []
+
+        class R:
+            returncode = 0
+        real_run, real_which = campaign.subprocess.run, campaign.shutil.which
+        campaign.subprocess.run = lambda cmd, **k: calls.append(cmd) or R()
+        campaign.shutil.which = lambda n: '/usr/bin/' + n
+        try:
+            evil = 'Acme" & do shell script "rm -rf ~" & "'
+            r, o = self.quiet(campaign.notify, 'FINHO', evil, 'captcha', 'https://a/b', platform='darwin')
+        finally:
+            campaign.subprocess.run, campaign.shutil.which = real_run, real_which
+        self.assertEqual(r, 0)
+        self.assertTrue(o.startswith('NOTIFIED'))
+        script = ' '.join(calls[0][1:7])
+        self.assertNotIn('Acme', script)          # the AppleScript itself never contains page text
+        self.assertIn('Acme', calls[0][-1])       # it only arrives as an argument
+        self.assertEqual(self.quiet(campaign.notify, 'bad', 'x', 'y', 'z')[0], 2)
+
     def test_bad_campaigns_are_rejected(self):
         c = dict(campaign.DEFAULTS, tag='lower', channel='fax', roles=[], locations=['x'], sources=['nowhere'])
         bad = ' '.join(campaign.validate(c))

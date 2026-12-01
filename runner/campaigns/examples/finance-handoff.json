@@ -1,0 +1,30 @@
+{
+  "tag": "FINHO",
+  "channel": "forms",
+  "goal": "Finance roles at banks, asset managers and insurers whose career sites (Workday, Taleo, Oracle, SuccessFactors) need a login or a captcha: I stay at the computer and do those steps myself",
+  "roles": [
+    "analyst",
+    "business analyst",
+    "operations analyst",
+    "risk analyst",
+    "client service",
+    "sales"
+  ],
+  "locations": [
+    "Paris",
+    "London"
+  ],
+  "max_age_days": 7,
+  "remote_max_age_days": 30,
+  "sources": [
+    "company_careers",
+    "smartrecruiters",
+    "greenhouse",
+    "workable"
+  ],
+  "target_count": 8,
+  "budget_tool_calls": 500,
+  "max_per_company": 30,
+  "handoff": true,
+  "handoff_wait_min": 15
+}

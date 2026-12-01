@@ -27,12 +27,18 @@ places, freshness window, sources with their API URLs, effort budget) + the shar
 
 - Campaign files: `campaigns/<name>.json` (git-ignored, yours). Fields: `tag`, `channel`, `goal` (your words), `roles`,
   `avoid`, `locations`, `max_age_days`, `remote_max_age_days`, `sources`, `companies`, `skip_companies`, `extra_rules`,
-  `target_count`, `budget_tool_calls`, `max_per_company`, `salary_answer`, `user_authorized_outreach`, `report_language`.
+  `target_count`, `budget_tool_calls`, `max_per_company`, `salary_answer`, `user_authorized_outreach`, `report_language`,
+  `handoff` (true: captchas and logins are handed to you, see below), `handoff_wait_min` (default 15).
 - `campaign.py claim <TAG> <company>` is atomic (file lock): it prints `OK` once per company across every agent, run and
-  restart, and `TAKEN` afterwards or for anything in `do_not_contact.txt`. `launch.sh` allows the agent exactly two shell
-  commands: `tailor.py` and `campaign.py claim`.
-- `campaign.py status [TAG]` counts `CONFIRMED`, `EMAIL SENT`, `LINKEDIN MSG SENT`, `GATE OK`, `BLOCKED`, `SKIPPED`,
-  `NOEMAIL` from `live.log`, warns when done lines outnumber gate lines, and surfaces limit / captcha / warning lines.
+  restart, and `TAKEN` afterwards or for anything in `do_not_contact.txt`. `launch.sh` allows the agent exactly three shell
+  commands: `tailor.py`, `campaign.py claim` and `campaign.py notify`.
+- Hand-off mode (`"handoff": true`): on a login, account or code wall the agent hands the tab to you before filling; on a
+  captcha it fills everything, passes the quality gate, and hands you the tab to solve the captcha and click Submit
+  (captcha answers expire in about 2 minutes, so the person who solves it submits). `campaign.py notify` shows a desktop
+  notification (macOS `osascript`, Linux `notify-send`; page text is passed only as argv) and the agent logs
+  `HANDOFF <Company> | <need> | <URL>`. The agent never solves captchas, types passwords or creates accounts.
+- `campaign.py status [TAG]` counts `CONFIRMED`, `EMAIL SENT`, `LINKEDIN MSG SENT`, `GATE OK`, `HANDOFF`, `BLOCKED`,
+  `SKIPPED`, `NOEMAIL` from `live.log`, lists hand-offs still `WAITING FOR YOU`, warns when done lines outnumber gate lines, and surfaces limit / captcha / warning lines.
 
 ## One tailored, ATS-safe CV per application (works for anyone)
 

@@ -19,6 +19,7 @@ A campaign = one agent with one clear mission. You interview the user, write `ru
    - `founder_email`: the agent emails founders / hiring leads from the webmail already signed in in Chrome, with a tailored CV.
    - `linkedin_founders`: the agent messages founders who are ALREADY their 1st-degree connections and are hiring.
    For the two outreach channels, say plainly: "the agent will send messages in your name, one per person, no follow-ups. OK?" Set `"user_authorized_outreach": true` only on a clear yes in this conversation.
+   **Hand-off mode** (`forms` only): for banks, insurers, big corporates and anything on Workday, Taleo, Oracle or SuccessFactors, which usually need a login or a captcha. Explain: "the agent fills everything and sends you a notification; you solve the captcha and click Submit, or sign in / create your account, in the open Chrome tab; it never does those steps itself. You need to stay near the computer." On a yes set `"handoff": true` (and `handoff_wait_min`, default 15). Start from the `finance-handoff` example.
 5. **Where to look?** Suggest sources from the role and place (see the keys in `runner/campaign.py` SOURCES: `boards_json`, `ashby`, `greenhouse`, `lever`, `workable`, `recruitee`, `teamtailor`, `smartrecruiters`, `welcometothejungle`, `remote_boards`, `yc`, `company_careers`, `linkedin_connections`). Any dream companies to try first (`companies`)? Any to skip (`skip_companies`)?
 6. **How many?** `target_count` (default 15) and the salary answer if it differs from `profile.json` (`salary_answer`).
 
@@ -35,10 +36,10 @@ Never fill a field with a guess. If they say "anything", use the defaults and te
 - Several campaigns may run in parallel: `campaign.py claim` guarantees one company is handled by one agent only, and `runner/do_not_contact.txt` (one company per line) is never contacted by any of them.
 
 ## 4. Follow the results
-- Live: `tail -f runner/live.log | grep -E "CONFIRMED|SENT|BLOCKED|NOEMAIL|limit|captcha"` (or a Monitor on that command).
+- Live: `tail -f runner/live.log | grep -E "CONFIRMED|SENT|BLOCKED|NOEMAIL|HANDOFF|limit|captcha"` (or a Monitor on that command). In hand-off mode, tell the user at once about each `HANDOFF` line: which company, what to do, which tab. Never do that step for them.
 - Counts: `python3 -I runner/campaign.py status <TAG>`. Count as done only `CONFIRMED` (forms) and `EMAIL SENT` / `LINKEDIN MSG SENT` lines that follow a `GATE OK` line. Report blocked and skipped too, with reasons. Never round up.
 - The agent's final report is in `runner/apply_<name>_final.out` when it ends (`--- campaign done ---`).
 - If the log shows a usage limit, captcha or LinkedIn warning, tell the user at once; do not relaunch blindly.
 
 ## Hard rules (repeat them to the agent only through the campaign file, never weaken them)
-No account creation or login on the user's behalf, no captcha solving, no invented facts on the CV or in answers, truthful work authorization, never answer replies to applications for the user, one application or message per company.
+No account creation or login on the user's behalf, no captcha solving (hand-off mode gives those steps to the user, it never automates them), no invented facts on the CV or in answers, truthful work authorization, never answer replies to applications for the user, one application or message per company.
