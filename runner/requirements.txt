@@ -1,2 +1,2 @@
 reportlab>=4
-pypdf>=4
+pypdf>=4,<7  # pypdf 7 merges the first lines when extracting text, which breaks ats_check

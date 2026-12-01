@@ -5,6 +5,7 @@ and appends NEW matching postings to queue.json. No credentials. Edit config.jso
     cp config.example.json config.json && python3 watcher.py
 """
 import json, re, time, os, urllib.request, urllib.parse, concurrent.futures as cf
+from postdate import to_epoch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 QUEUE = os.path.join(HERE, "queue.json")
@@ -37,15 +38,20 @@ def get(u):
         return None
 
 def jobs_of(b):
+    """(slug, ats, title, location, url, published) per posting. `published` is the epoch of FIRST publication or None:
+    Ashby publishedAt, Greenhouse first_published, Lever createdAt. Greenhouse updated_at is never used (it moves on every edit)."""
     ats, slug = b["ats"], b["slug"]
     d = get(URL[ats].format(slug))
     if ats == "ashby":
-        return [(slug, ats, j.get("title", ""), j.get("location") or "", j.get("jobUrl") or j.get("applyUrl")) for j in (d or {}).get("jobs", [])]
+        return [(slug, ats, j.get("title", ""), j.get("location") or "", j.get("jobUrl") or j.get("applyUrl"), to_epoch(j.get("publishedAt")))
+                for j in (d or {}).get("jobs", [])]
     if ats == "greenhouse":
         # absolute_url may point at a company-controlled domain: rebuild the canonical Greenhouse URL from the job id
-        return [(slug, ats, j.get("title", ""), (j.get("location") or {}).get("name", ""), f"https://boards.greenhouse.io/{slug}/jobs/{j['id']}")
+        return [(slug, ats, j.get("title", ""), (j.get("location") or {}).get("name", ""), f"https://boards.greenhouse.io/{slug}/jobs/{j['id']}",
+                 to_epoch(j.get("first_published")))
                 for j in (d or {}).get("jobs", []) if j.get("id")]
-    return [(slug, ats, j.get("text", ""), (j.get("categories") or {}).get("location", ""), j.get("hostedUrl")) for j in (d if isinstance(d, list) else [])]
+    return [(slug, ats, j.get("text", ""), (j.get("categories") or {}).get("location", ""), j.get("hostedUrl"), to_epoch(j.get("createdAt")))
+            for j in (d if isinstance(d, list) else [])]
 
 def tier(title, loc):
     if not INC.search(title) or EXC.search(title) or BAD.search(loc or ""):
@@ -64,15 +70,16 @@ def run_once():
     new = 0
     with cf.ThreadPoolExecutor(8) as ex:
         for res in ex.map(jobs_of, BOARDS):
-            for slug, ats, title, loc, url in res:
+            for slug, ats, title, loc, url, published in res:
                 url = safe_url(url)
                 if not url or url in st["seen"]:
                     continue
                 st["seen"][url] = int(time.time())
                 t = tier(title, loc)
                 if t and not first:
+                    # `published` = real first-publication time from the ATS (None if the board does not say); `found` = when this watcher first saw it
                     st["items"].append({"company": slug, "ats": ats, "title": title, "location": loc, "url": url,
-                                        "tier": t, "found": int(time.time()), "dispatched": False})
+                                        "tier": t, "found": int(time.time()), "published": published, "dispatched": False})
                     new += 1
     json.dump(st, open(QUEUE, "w"))
     return new, len(st["seen"])

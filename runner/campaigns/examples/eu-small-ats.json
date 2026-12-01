@@ -1,0 +1,26 @@
+{
+  "tag": "EUATS",
+  "channel": "forms",
+  "goal": "European startups that use Workable, Recruitee or Teamtailor (less crowded than the big boards)",
+  "roles": [
+    "customer success",
+    "account manager",
+    "operations",
+    "marketing",
+    "growth",
+    "founder's associate"
+  ],
+  "locations": [
+    "Paris",
+    "remote EU"
+  ],
+  "max_age_days": 14,
+  "remote_max_age_days": 30,
+  "sources": [
+    "workable",
+    "recruitee",
+    "teamtailor",
+    "welcometothejungle",
+    "company_careers"
+  ]
+}

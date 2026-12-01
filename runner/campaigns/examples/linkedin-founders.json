@@ -1,0 +1,21 @@
+{
+  "tag": "LIFOUND",
+  "channel": "linkedin_founders",
+  "goal": "Message founders who are already my LinkedIn connections and are hiring now",
+  "roles": [
+    "any business role that fits my profile"
+  ],
+  "locations": [
+    "anywhere they hire"
+  ],
+  "max_age_days": 30,
+  "remote_max_age_days": 30,
+  "sources": [
+    "linkedin_connections",
+    "company_careers"
+  ],
+  "target_count": 10,
+  "budget_tool_calls": 350,
+  "user_authorized_outreach": false,
+  "_note": "Set user_authorized_outreach to true yourself: it means you agree that the agent messages your connections in your name."
+}

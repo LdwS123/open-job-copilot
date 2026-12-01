@@ -18,6 +18,22 @@ touch STOP                                     # stops the supervisor
 - **Keep this folder outside `/tmp`**: macOS wipes `/tmp` on reboot, which kills a long run.
 - Closed lid: `sudo pmset -a disablesleep 1` (undo with `0`). Everything else is your own browser session.
 
+## Campaigns: one agent, one mission (set up with /campaign)
+
+`supervisor.py` runs broad agents nonstop. A **campaign** is the targeted version: you say what you want and one agent
+does exactly that. `campaign.py` builds its prompt from `prompt_template.md` + `rules/` + the channel rule
+(`rules/campaign_forms.md`, `rules/founder_email.md`, `rules/linkedin_founders.md`) + a CAMPAIGN SCOPE block (roles,
+places, freshness window, sources with their API URLs, effort budget) + the shared ledger + `do_not_contact.txt`.
+
+- Campaign files: `campaigns/<name>.json` (git-ignored, yours). Fields: `tag`, `channel`, `goal` (your words), `roles`,
+  `avoid`, `locations`, `max_age_days`, `remote_max_age_days`, `sources`, `companies`, `skip_companies`, `extra_rules`,
+  `target_count`, `budget_tool_calls`, `max_per_company`, `salary_answer`, `user_authorized_outreach`, `report_language`.
+- `campaign.py claim <TAG> <company>` is atomic (file lock): it prints `OK` once per company across every agent, run and
+  restart, and `TAKEN` afterwards or for anything in `do_not_contact.txt`. `launch.sh` allows the agent exactly two shell
+  commands: `tailor.py` and `campaign.py claim`.
+- `campaign.py status [TAG]` counts `CONFIRMED`, `EMAIL SENT`, `LINKEDIN MSG SENT`, `GATE OK`, `BLOCKED`, `SKIPPED`,
+  `NOEMAIL` from `live.log`, warns when done lines outnumber gate lines, and surfaces limit / captcha / warning lines.
+
 ## One tailored, ATS-safe CV per application (works for anyone)
 
 Most applicant tracking systems rank on the posting's own words and drop résumés that do not parse. This folder
@@ -31,6 +47,7 @@ python3 -I cvgen.py                             # base CVs, one per family and l
 python3 -I ats_check.py ~/job-copilot-cv        # parse check, writes ats_check_report.md, exit 1 on FAIL
 python3 -I tailor.py --family sdr_bdr --lang EN --role 'Sales Development Representative' --company 'Acme' \
         --city 'Dublin' --country 'Ireland' --keywords 'outbound,HubSpot,cold calling'
+python3 -I tailor.py ... --jd-text "$(cat posting.txt)"   # finds your true skills in the posting text, prints JD COVERAGE
 ```
 
 - `cv_data.json`: your name, contacts, links, one block per language (`EN`, `FR`, ...), `families` (summary angle per kind of
@@ -48,5 +65,17 @@ python3 -I tailor.py --family sdr_bdr --lang EN --role 'Sales Development Repres
 - `audit.py [hours] [launch]`: read-only audit of the agent transcripts (tailor called? tailored file uploaded? gate lines?
   forbidden terms typed?). Optional `forbidden_terms` and `wrong_city_regex` in `config.json` extend the checks.
   `mark_offsets.py` (called by `run_all.sh`) marks where a launch starts, `stop_after.py N SECONDS` is a bounded test run.
+- `cost_report.py [folder] [registry.txt]`: what the agents cost. Sums the `total_cost_usd` and per-model token counters of every
+  finished run (no price table, the CLI reports the cost itself), then divides by the number of declared applications (lines of the
+  registry file) and by the number of `CONFIRMED` lines, and prints each formula. The total is a floor (runs that were cut off write
+  no result), and "declared" is not "submitted": cross-check with the acknowledgment e-mails before quoting a cost per application.
+- `latency.py [folder] [--responses responses.csv]`: **how old was the posting when you applied, and how fast did companies answer?**
+  The watcher stores each posting's real first-publication time (Ashby `publishedAt`, Greenhouse `first_published`, Lever `createdAt`;
+  never Greenhouse `updated_at`, which moves on every edit). The supervisor ages the 24 h cap on that date, logs every hand-off in
+  `dispatch.jsonl` and puts `posted=` on each queue line. Agents print `CONFIRMED <company> | <role> | posted=<ISO or unknown> | <url>` and
+  `livefilter.py` turns it into a dated line of `applications.jsonl` (the text log only keeps HH:MM:SS). `latency.py` then prints the posting
+  age at application in buckets (<6h, 6-12h, 12-24h, 24-48h, 48h+, unknown). With `responses.csv` (header `company,kind,date`, kind =
+  `ack|reject|next_step`, filled from your mailbox) it adds rejections, next steps and the median answer time per bucket. Delays count from
+  YOUR application, not from the posting. `posted=unknown` is kept as unknown, never guessed; buckets under 10 applications are flagged.
 - Keep `output_dir` on a path **without spaces** (browsers' file-upload tools may refuse some folders).
 - The same pipeline serves several people: one `cv_data.json` (or `JOB_CV_DATA=/path/to/other.json`) per person.

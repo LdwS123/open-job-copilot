@@ -1,0 +1,45 @@
+{
+  "tag": "FINSDR",
+  "channel": "forms",
+  "goal": "SDR / BDR roles at fintechs in Europe, big names and scale-ups, applied on their own careers site",
+  "roles": [
+    "SDR",
+    "BDR",
+    "Sales Development Representative",
+    "Business Development Representative",
+    "Account Executive (junior)"
+  ],
+  "locations": [
+    "Paris",
+    "Dublin",
+    "London",
+    "Amsterdam",
+    "Berlin",
+    "remote EU"
+  ],
+  "max_age_days": 7,
+  "remote_max_age_days": 30,
+  "sources": [
+    "company_careers",
+    "greenhouse",
+    "lever",
+    "ashby",
+    "workable"
+  ],
+  "companies": [
+    "Revolut",
+    "Qonto",
+    "Stripe",
+    "Adyen",
+    "Wise",
+    "N26",
+    "Pennylane",
+    "Swan",
+    "Spendesk",
+    "Mollie",
+    "Checkout.com",
+    "Payfit"
+  ],
+  "salary_answer": "open to discuss, in line with the posted range",
+  "target_count": 15
+}

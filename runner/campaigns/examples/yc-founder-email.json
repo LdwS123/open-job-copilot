@@ -1,0 +1,28 @@
+{
+  "tag": "YCMAIL",
+  "channel": "founder_email",
+  "goal": "Email the founders of YC startups that are hiring business roles, with a tailored CV",
+  "roles": [
+    "founding GTM",
+    "growth",
+    "operations",
+    "founder's associate",
+    "chief of staff",
+    "customer success"
+  ],
+  "locations": [
+    "San Francisco",
+    "New York",
+    "remote"
+  ],
+  "max_age_days": 30,
+  "remote_max_age_days": 30,
+  "sources": [
+    "yc",
+    "company_careers"
+  ],
+  "target_count": 20,
+  "budget_tool_calls": 500,
+  "user_authorized_outreach": false,
+  "_note": "Set user_authorized_outreach to true yourself: it means you agree that the agent sends emails in your name."
+}

@@ -79,6 +79,30 @@ or [a16z.com/portfolio](https://a16z.com/portfolio). It probes Ashby / Greenhous
 One `wrangler deploy` on Cloudflare's free plan, see [`worker/README.md`](worker/README.md).
 Or run it locally: `cp runner/config.example.json runner/config.json && python3 runner/watcher.py`.
 
+## Tell it what you want: campaigns from Claude Code
+
+Open Claude Code in this folder and type **`/campaign`**. It asks you, in your own words, *which jobs, where, how fresh,
+and through which channel*, writes `runner/campaigns/<name>.json`, shows you what the agent will do, and launches it
+on your yes. Run as many campaigns as you like side by side: "SDR at fintechs in Dublin", "remote customer success",
+"founders of YC startups hiring growth people".
+
+```bash
+python3 -I runner/campaign.py list                 # your campaigns + 5 ready-made examples
+python3 -I runner/campaign.py build fintech-dublin # check it, write the prompt, print a summary
+python3 -I runner/campaign.py launch fintech-dublin
+python3 -I runner/campaign.py status FINDUB        # honest counts: confirmed, sent, blocked, skipped, alerts
+```
+
+| channel | what the agent does | needs |
+|---|---|---|
+| `forms` | applies on the company's own form (Ashby, Greenhouse, Lever, Workable, Recruitee, Teamtailor, SmartRecruiters, careers pages) with a CV tailored to that posting | nothing more |
+| `founder_email` | finds the founder's address with a free finder, keeps it only if it is verified on the company domain, and sends a short product-first email with the tailored CV from your signed-in webmail | `"user_authorized_outreach": true` set by you |
+| `linkedin_founders` | messages founders who are **already** your 1st-degree connections and are hiring now; never Connect, Follow or InMail; stops on any warning | `"user_authorized_outreach": true` set by you |
+
+Every campaign shares one ledger: `campaign.py claim` makes sure **one company is handled by one agent**, across parallel
+runs and restarts, and `runner/do_not_contact.txt` (one company per line) is never contacted by anyone. Examples to copy:
+[`runner/campaigns/examples/`](runner/campaigns/examples).
+
 ## Let an agent apply for you (optional, read the limits)
 
 ```bash

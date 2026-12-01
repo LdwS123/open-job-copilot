@@ -1,0 +1,28 @@
+{
+  "tag": "REMOTE",
+  "channel": "forms",
+  "goal": "Fully remote junior business roles I can do from my country, including freelance and contract",
+  "roles": [
+    "customer success",
+    "growth",
+    "operations",
+    "SDR",
+    "community",
+    "marketing"
+  ],
+  "locations": [
+    "remote (worldwide)",
+    "remote (my time zone)"
+  ],
+  "max_age_days": 3,
+  "remote_max_age_days": 30,
+  "sources": [
+    "remote_boards",
+    "ashby",
+    "greenhouse",
+    "lever"
+  ],
+  "extra_rules": [
+    "Skip postings that say the job is only open to residents of a country I do not live in."
+  ]
+}

@@ -10,6 +10,9 @@ cv/
 *.pdf
 .env
 runner/live.log
+runner/applications.jsonl
+runner/dispatch.jsonl
+responses.csv
 runner/prompt_s*.txt
 runner/apply_*
 runner/applied.txt
@@ -26,3 +29,9 @@ runner/launch_offsets.json
 runner/stop_after_result.txt
 runner/audit_recent.txt
 job-copilot-cv/
+.DS_Store
+runner/prompt_*.txt
+runner/claims.txt
+runner/do_not_contact.txt
+runner/campaigns/*.json
+!runner/campaigns/examples/*.json

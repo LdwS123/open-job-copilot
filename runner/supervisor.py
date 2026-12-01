@@ -57,8 +57,10 @@ def queue_block(n=15):
     try: d = json.load(open(os.path.join(B, 'queue.json')))
     except Exception: return ''
     done = {x.lower() for x in ledger()}; pick, seen = [], set(); now = time.time()
-    # hard freshness cap: only postings the watcher first saw less than 24 h ago, newest first
-    for x in sorted((x for x in d['items'] if not x['dispatched'] and now - x['found'] <= 24 * 3600), key=lambda x: (x['tier'], -x['found'])):
+    # Age = real publication time from the ATS (`published`) when the board gives it, else the time the watcher first saw the posting.
+    age = lambda x: now - (x.get('published') or x['found'])
+    # hard freshness cap: only postings younger than 24 h, newest first
+    for x in sorted((x for x in d['items'] if not x['dispatched'] and age(x) <= 24 * 3600), key=lambda x: (x['tier'], age(x))):
         c = x['company'].lower()
         if c in done or c in seen or not ok_url(x['url']): continue
         pick.append(x); seen.add(c)
@@ -67,7 +69,15 @@ def queue_block(n=15):
     for x in d['items']:
         if x['url'] in keys: x['dispatched'] = True
     json.dump(d, open(os.path.join(B, 'queue.json'), 'w'))
-    return ''.join(f"- FRESH {int((now - x['found']) / 3600)}h | {clean(x['company'], 40)} | {clean(x['title'])} | {clean(x['location'])} | {x['url']}\n" for x in pick)
+    # measurement record: when each posting was handed to an agent and how old it really was at that moment (read by latency.py)
+    with open(os.path.join(B, 'dispatch.jsonl'), 'a') as f:
+        for x in pick:
+            f.write(json.dumps({'dispatched_at': int(now), 'company': x['company'], 'title': x['title'], 'url': x['url'],
+                                'published': x.get('published'), 'found': x['found']}) + '\n')
+    def posted(x):
+        p = x.get('published')
+        return time.strftime('%Y-%m-%dT%H:%MZ', time.gmtime(p)) if p else 'unknown'
+    return ''.join(f"- FRESH {int(age(x) / 3600)}h ({'published' if x.get('published') else 'first seen'}) | {clean(x['company'], 40)} | {clean(x['title'])} | {clean(x['location'])} | posted={posted(x)} | {x['url']}\n" for x in pick)
 
 i = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 note(f'started at index {i}, {MAXPAR} agents in parallel')
