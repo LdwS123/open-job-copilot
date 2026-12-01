@@ -2,9 +2,9 @@
 """Per-offer ATS resume:
   python3 -I tailor.py --family sdr_bdr --lang EN --role "Sales Development Representative" --company "Acme" \
        --city Paris --country France --keywords "outbound,pipeline,HubSpot,cold calling,Salesforce"
-  python3 -I tailor.py ... --jd-text '<the posting text pasted verbatim>'      (or --jd posting.txt)
+  python3 -I tailor.py ... --jd-text '<the posting text pasted verbatim>'
 
-With --jd / --jd-text the true skills the posting mentions are found automatically (added to any --keywords) and a
+With --jd-text the true skills the posting mentions are found automatically (added to any --keywords) and a
 JD COVERAGE line shows how many of the posting's skill words your real facts cover.
 
 Takes the keywords the posting asks for, KEEPS ONLY the ones that are true for you (the `true_skills` allowlist in
@@ -71,12 +71,12 @@ def main():
     ap.add_argument('--city', required=True, help='city of the posting, e.g. Paris, Dublin, Berlin, Remote')
     ap.add_argument('--country', required=True, help='country of the posting, e.g. France, Ireland')
     ap.add_argument('--keywords', default='', help='comma-separated keywords copied from the posting')
-    ap.add_argument('--jd', help='file with the posting text')
     ap.add_argument('--jd-text', help='the posting text itself (800-3000 chars is plenty)')
     a = ap.parse_args()
-    jd = a.jd_text or (open(a.jd, encoding='utf-8', errors='ignore').read() if a.jd else '')
+    # Posting text only arrives inline: no file path option, so an agent misled by a posting cannot make this read other files.
+    jd = (a.jd_text or '')[:20000]
     if not a.keywords.strip() and not jd.strip():
-        ap.error('give --keywords and/or --jd / --jd-text')
+        ap.error('give --keywords and/or --jd-text')
     found = jd_terms(jd)
     if found:
         a.keywords = ','.join([a.keywords] + found) if a.keywords.strip() else ','.join(found)

@@ -4,6 +4,7 @@ Why this exists: the age of a posting must come from the field that says when it
 (Ashby `publishedAt`, Greenhouse `first_published`, Lever `createdAt`). Greenhouse's `updated_at` changes on every edit and makes
 months-old postings look fresh, so it is never used here. When the date is not known the answer is None, never a guess."""
 import datetime as dt
+import math
 import re
 
 BUCKETS = ((6, "<6h"), (12, "6-12h"), (24, "12-24h"), (48, "24-48h"))
@@ -16,7 +17,7 @@ def to_epoch(v):
         return None
     if isinstance(v, (int, float)):
         v = float(v)
-        if v <= 0:
+        if not math.isfinite(v) or v <= 0:
             return None
         return v / 1000.0 if v > 1e11 else v  # Lever sends milliseconds
     s = str(v).strip()

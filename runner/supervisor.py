@@ -11,7 +11,7 @@ What makes it robust:
   * Queue: fresh postings from watcher.py (queue.json) are injected as a priority list.
 Honest limit: throughput is bounded by your Claude plan; more parallel agents burn the quota faster, not more total.
 """
-import json, os, re, subprocess, sys, time, unicodedata, urllib.parse
+import json, math, os, re, subprocess, sys, time, unicodedata, urllib.parse
 
 B = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(B, 'live.log')
@@ -58,7 +58,11 @@ def queue_block(n=15):
     except Exception: return ''
     done = {x.lower() for x in ledger()}; pick, seen = [], set(); now = time.time()
     # Age = real publication time from the ATS (`published`) when the board gives it, else the time the watcher first saw the posting.
-    age = lambda x: now - (x.get('published') or x['found'])
+    # `published` comes from the ATS (untrusted): use it only if it is a real past time, else fall back to `found`.
+    def pub(x):
+        p = x.get('published')
+        return p if isinstance(p, (int, float)) and math.isfinite(p) and 946684800 <= p <= now + 3600 else None
+    age = lambda x: now - (pub(x) or x['found'])
     # hard freshness cap: only postings younger than 24 h, newest first
     for x in sorted((x for x in d['items'] if not x['dispatched'] and age(x) <= 24 * 3600), key=lambda x: (x['tier'], age(x))):
         c = x['company'].lower()
@@ -75,9 +79,9 @@ def queue_block(n=15):
             f.write(json.dumps({'dispatched_at': int(now), 'company': x['company'], 'title': x['title'], 'url': x['url'],
                                 'published': x.get('published'), 'found': x['found']}) + '\n')
     def posted(x):
-        p = x.get('published')
+        p = pub(x)
         return time.strftime('%Y-%m-%dT%H:%MZ', time.gmtime(p)) if p else 'unknown'
-    return ''.join(f"- FRESH {int(age(x) / 3600)}h ({'published' if x.get('published') else 'first seen'}) | {clean(x['company'], 40)} | {clean(x['title'])} | {clean(x['location'])} | posted={posted(x)} | {x['url']}\n" for x in pick)
+    return ''.join(f"- FRESH {int(age(x) / 3600)}h ({'published' if pub(x) else 'first seen'}) | {clean(x['company'], 40)} | {clean(x['title'])} | {clean(x['location'])} | posted={posted(x)} | {x['url']}\n" for x in pick)
 
 i = int(sys.argv[1]) if len(sys.argv) > 1 else 0
 note(f'started at index {i}, {MAXPAR} agents in parallel')
